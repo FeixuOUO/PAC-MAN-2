@@ -1,4 +1,4 @@
-import { Position, GhostMode, GhostType, TILE_SIZE, MAP_WIDTH } from './types';
+import { Position, GhostMode, GhostType, TILE_SIZE, MAP_WIDTH, MAP_HEIGHT } from './types';
 import { GameMap } from './Map';
 import { PacMan } from './PacMan';
 import { pixelToTile, tileToPixel, distance, getDirection } from './utils';
@@ -6,7 +6,7 @@ import { pixelToTile, tileToPixel, distance, getDirection } from './utils';
 export class Ghost {
   private position: Position;
   private direction: Position = { x: 0, y: 0 };
-  private speed: number = 1.5;
+  private speed: number = 0.8;
   private mode: GhostMode = 'scatter';
   private type: GhostType;
   private color: string;
@@ -203,12 +203,20 @@ export class Ghost {
 
     const newTile = pixelToTile(newPos.x, newPos.y);
 
-    // Handle tunnels
+    // Handle tunnels for all four directions
     if (map.isTunnel(newTile.x, newTile.y)) {
       if (newTile.x <= 0) {
+        // Left side - wrap to right side
         this.position.x = (MAP_WIDTH - 1) * TILE_SIZE + TILE_SIZE / 2;
       } else if (newTile.x >= MAP_WIDTH - 1) {
+        // Right side - wrap to left side
         this.position.x = TILE_SIZE / 2;
+      } else if (newTile.y <= 0) {
+        // Top side - wrap to bottom
+        this.position.y = (MAP_HEIGHT - 1) * TILE_SIZE + TILE_SIZE / 2;
+      } else if (newTile.y >= MAP_HEIGHT - 1) {
+        // Bottom side - wrap to top
+        this.position.y = TILE_SIZE / 2;
       } else {
         this.position = newPos;
       }

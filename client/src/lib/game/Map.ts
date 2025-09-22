@@ -18,14 +18,16 @@ export class GameMap {
     for (let y = 0; y < MAP_HEIGHT; y++) {
       map[y] = [];
       for (let x = 0; x < MAP_WIDTH; x++) {
-        // Border walls (except tunnels)
-        if ((y === 0 || y === MAP_HEIGHT - 1) && (x < 5 || x >= MAP_WIDTH - 5)) {
-          map[y][x] = 1; // wall
-        } else if ((x === 0 || x === MAP_WIDTH - 1) && (y < 10 || y >= 20)) {
-          map[y][x] = 1; // wall
-        }
-        // Tunnels on sides
-        else if ((x === 0 || x === MAP_WIDTH - 1) && y >= 10 && y < 20) {
+        // Tunnels on all four sides
+        if (x === 0 || x === MAP_WIDTH - 1) {
+          // Left and right side tunnels (skip corners for walls)
+          if (y > 0 && y < MAP_HEIGHT - 1) {
+            map[y][x] = 5; // tunnel
+          } else {
+            map[y][x] = 1; // wall in corners
+          }
+        } else if (y === 0 || y === MAP_HEIGHT - 1) {
+          // Top and bottom tunnels
           map[y][x] = 5; // tunnel
         }
         // Ghost house area (center-bottom)

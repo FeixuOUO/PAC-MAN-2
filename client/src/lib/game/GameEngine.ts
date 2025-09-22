@@ -267,7 +267,9 @@ export class GameEngine {
     // Render game objects
     this.map.render(this.ctx);
     this.pacman.render(this.ctx);
-    this.ghosts.forEach(ghost => ghost.render(this.ctx));
+    if (this.ctx) {
+      this.ghosts.forEach(ghost => ghost.render(this.ctx!));
+    }
   }
 
   private gameUpdate = (): void => {

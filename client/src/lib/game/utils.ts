@@ -24,8 +24,12 @@ export function wrapPosition(pos: Position): Position {
     x = 0;
   }
   
-  // Vertical bounds (no wrapping)
-  y = Math.max(0, Math.min(MAP_HEIGHT - 1, y));
+  // Vertical wrapping
+  if (y < 0) {
+    y = MAP_HEIGHT - 1;
+  } else if (y >= MAP_HEIGHT) {
+    y = 0;
+  }
   
   return { x, y };
 }

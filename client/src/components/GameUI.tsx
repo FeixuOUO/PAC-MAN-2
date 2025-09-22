@@ -32,7 +32,7 @@ export default function GameUI({ score, lives, level, highScore, gameState, onRe
       {/* Game State Messages */}
       {gameState === 'ready' && (
         <div className="absolute inset-0 flex items-center justify-center bg-black bg-opacity-75">
-          <div className="text-center">
+          <div className="text-center" style={{ marginTop: '80px' }}>
             <div className="text-4xl mb-4 text-yellow-400">PAC-MAN</div>
             <div className="text-xl mb-2">Press WASD to move</div>
             <div className="text-sm">Eat all pellets to advance to the next level!</div>
