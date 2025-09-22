@@ -6,7 +6,7 @@ import { pixelToTile, tileToPixel, distance, getDirection } from './utils';
 export class Ghost {
   private position: Position;
   private direction: Position = { x: 0, y: 0 };
-  private speed: number = 0.8;
+  private speed: number = 0.6;
   private mode: GhostMode = 'scatter';
   private type: GhostType;
   private color: string;
@@ -72,41 +72,49 @@ export class Ghost {
 
   private getTargetPosition(pacman: PacMan, blinky?: Ghost): Position {
     const pacPos = pacman.getTilePosition();
+    const myPos = this.getTilePosition();
+    const distToPac = distance(myPos, pacPos);
     
     switch (this.mode) {
       case 'scatter':
+        // If very close to Pac-Man during scatter, chase instead
+        if (distToPac < 5) {
+          return pacPos;
+        }
         return this.scatterTarget;
       
       case 'frightened':
-        // Random movement when frightened
+        // Random movement when frightened, but try to avoid Pac-Man
         const directions = [
           { x: 0, y: -1 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 }
         ];
+        const randomDir = directions[Math.floor(Math.random() * 4)];
         return {
-          x: this.getTilePosition().x + directions[Math.floor(Math.random() * 4)].x,
-          y: this.getTilePosition().y + directions[Math.floor(Math.random() * 4)].y
+          x: myPos.x + randomDir.x * 2,
+          y: myPos.y + randomDir.y * 2
         };
       
       case 'chase':
         switch (this.type) {
           case 'blinky':
-            // Direct chase
+            // Direct aggressive chase - always target Pac-Man
             return pacPos;
           
           case 'pinky':
-            // Target 4 tiles ahead of Pac-Man
+            // Target 3 tiles ahead of Pac-Man in his direction
+            const pacManDir = pacman.getDirection();
             return {
-              x: pacPos.x + pacman.getPosition().x > this.position.x ? 4 : -4,
-              y: pacPos.y + pacman.getPosition().y > this.position.y ? 4 : -4
+              x: pacPos.x + pacManDir.x * 3,
+              y: pacPos.y + pacManDir.y * 3
             };
           
           case 'inky':
-            // Complex targeting based on Pac-Man and Blinky
+            // More aggressive complex targeting
             if (blinky) {
               const blinkyPos = blinky.getTilePosition();
               const pacAhead = {
-                x: pacPos.x + (pacman.getPosition().x > this.position.x ? 2 : -2),
-                y: pacPos.y + (pacman.getPosition().y > this.position.y ? 2 : -2)
+                x: pacPos.x + pacman.getDirection().x * 2,
+                y: pacPos.y + pacman.getDirection().y * 2
               };
               return {
                 x: pacAhead.x + (pacAhead.x - blinkyPos.x),
@@ -116,11 +124,14 @@ export class Ghost {
             return pacPos;
           
           case 'clyde':
-            // Chase if far, scatter if close
-            const dist = distance(this.getTilePosition(), pacPos);
-            if (dist > 8) {
+            // More aggressive - chase if moderately far, direct chase if close
+            if (distToPac > 6) {
+              return pacPos;
+            } else if (distToPac > 3) {
+              // When close but not too close, be more aggressive
               return pacPos;
             } else {
+              // Only scatter when very close
               return this.scatterTarget;
             }
         }
@@ -141,9 +152,9 @@ export class Ghost {
 
     this.modeTimer++;
 
-    // If eaten, return to ghost house
+    // If eaten, return to ghost house faster
     if (this.isEaten) {
-      const ghostHouseCenter = { x: 20, y: 14 };
+      const ghostHouseCenter = { x: Math.floor(MAP_WIDTH/2), y: Math.floor(MAP_HEIGHT*0.65) + 2 };
       const target = ghostHouseCenter;
       this.moveTowards(target, map);
       
@@ -151,9 +162,26 @@ export class Ghost {
       const currentTile = this.getTilePosition();
       if (currentTile.x === target.x && currentTile.y === target.y) {
         this.isEaten = false;
-        this.mode = 'scatter';
+        this.mode = 'chase'; // Start chasing immediately after respawn
       }
       return;
+    }
+
+    // Ensure ghosts are always moving - if direction is zero, pick a direction
+    if (this.direction.x === 0 && this.direction.y === 0) {
+      const directions = [
+        { x: 0, y: -1 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 }
+      ];
+      for (const dir of directions) {
+        const nextTile = pixelToTile(
+          this.position.x + dir.x * TILE_SIZE,
+          this.position.y + dir.y * TILE_SIZE
+        );
+        if (!map.isWall(nextTile.x, nextTile.y)) {
+          this.direction = dir;
+          break;
+        }
+      }
     }
 
     // Get target and move towards it
@@ -172,8 +200,9 @@ export class Ghost {
 
     let bestDirection = this.direction;
     let bestDistance = Infinity;
+    let validDirections: {dir: Position, distance: number}[] = [];
 
-    // Find best direction (excluding reverse unless necessary)
+    // Find all valid directions and their distances
     for (const dir of directions) {
       const nextTile = {
         x: currentTile.x + dir.x,
@@ -183,13 +212,51 @@ export class Ghost {
       // Skip if would hit wall
       if (map.isWall(nextTile.x, nextTile.y)) continue;
 
-      // Skip reverse direction unless stuck
-      if (dir.x === -this.direction.x && dir.y === -this.direction.y) continue;
-
       const dist = distance(nextTile, target);
-      if (dist < bestDistance) {
-        bestDistance = dist;
-        bestDirection = dir;
+      validDirections.push({dir, distance: dist});
+    }
+
+    // If no valid directions, allow reverse (ghost is stuck)
+    if (validDirections.length === 0) {
+      for (const dir of directions) {
+        const nextTile = {
+          x: currentTile.x + dir.x,
+          y: currentTile.y + dir.y
+        };
+        if (!map.isWall(nextTile.x, nextTile.y)) {
+          validDirections.push({dir, distance: distance(nextTile, target)});
+        }
+      }
+    }
+
+    // Choose direction - prioritize forward movement, avoid unnecessary reversing
+    if (validDirections.length > 0) {
+      // Sort by distance (closest first)
+      validDirections.sort((a, b) => a.distance - b.distance);
+      
+      // Prefer not reversing if there are other good options
+      const currentReverse = { x: -this.direction.x, y: -this.direction.y };
+      const nonReverseOptions = validDirections.filter(option => 
+        !(option.dir.x === currentReverse.x && option.dir.y === currentReverse.y)
+      );
+      
+      // If we have non-reverse options that are close to the best, use them
+      if (nonReverseOptions.length > 0 && nonReverseOptions[0].distance <= validDirections[0].distance + 1) {
+        bestDirection = nonReverseOptions[0].dir;
+      } else {
+        bestDirection = validDirections[0].dir;
+      }
+    } else {
+      // Force movement if no valid direction found - pick any non-wall direction
+      for (const dir of directions) {
+        const nextTile = {
+          x: currentTile.x + dir.x,
+          y: currentTile.y + dir.y
+        };
+        if (!map.isWall(nextTile.x, nextTile.y) || map.isTunnel(nextTile.x, nextTile.y)) {
+          bestDirection = dir;
+          break;
+        }
       }
     }
 

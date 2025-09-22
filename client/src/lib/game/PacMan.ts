@@ -6,7 +6,7 @@ export class PacMan {
   private position: Position;
   private direction: Position = { x: 0, y: 0 };
   private nextDirection: Position = { x: 0, y: 0 };
-  private speed: number = 1;
+  private speed: number = 0.7;
   private animationFrame: number = 0;
   private mouthOpen: boolean = true;
 
@@ -25,6 +25,10 @@ export class PacMan {
 
   public setDirection(dir: Position): void {
     this.nextDirection = { ...dir };
+  }
+
+  public getDirection(): Position {
+    return { ...this.direction };
   }
 
   public update(map: GameMap): void {
