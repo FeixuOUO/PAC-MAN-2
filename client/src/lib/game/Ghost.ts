@@ -204,19 +204,23 @@ export class Ghost {
     const newTile = pixelToTile(newPos.x, newPos.y);
 
     // Handle tunnels for all four directions
-    if (map.isTunnel(newTile.x, newTile.y)) {
-      if (newTile.x <= 0) {
-        // Left side - wrap to right side
-        this.position.x = (MAP_WIDTH - 1) * TILE_SIZE + TILE_SIZE / 2;
-      } else if (newTile.x >= MAP_WIDTH - 1) {
-        // Right side - wrap to left side
-        this.position.x = TILE_SIZE / 2;
-      } else if (newTile.y <= 0) {
-        // Top side - wrap to bottom
-        this.position.y = (MAP_HEIGHT - 1) * TILE_SIZE + TILE_SIZE / 2;
-      } else if (newTile.y >= MAP_HEIGHT - 1) {
-        // Bottom side - wrap to top
-        this.position.y = TILE_SIZE / 2;
+    if (map.isTunnel(newTile.x, newTile.y) || newTile.x < 0 || newTile.x >= MAP_WIDTH || newTile.y < 0 || newTile.y >= MAP_HEIGHT) {
+      if (newTile.x < 0 || (newTile.x === 0 && this.direction.x < 0)) {
+        // Left side - wrap to right side tunnel
+        this.position.x = (MAP_WIDTH - 2) * TILE_SIZE + TILE_SIZE / 2;
+        this.position.y = newPos.y;
+      } else if (newTile.x >= MAP_WIDTH || (newTile.x === MAP_WIDTH - 1 && this.direction.x > 0)) {
+        // Right side - wrap to left side tunnel
+        this.position.x = TILE_SIZE + TILE_SIZE / 2;
+        this.position.y = newPos.y;
+      } else if (newTile.y < 0 || (newTile.y === 0 && this.direction.y < 0)) {
+        // Top side - wrap to bottom tunnel
+        this.position.y = (MAP_HEIGHT - 2) * TILE_SIZE + TILE_SIZE / 2;
+        this.position.x = newPos.x;
+      } else if (newTile.y >= MAP_HEIGHT || (newTile.y === MAP_HEIGHT - 1 && this.direction.y > 0)) {
+        // Bottom side - wrap to top tunnel
+        this.position.y = TILE_SIZE + TILE_SIZE / 2;
+        this.position.x = newPos.x;
       } else {
         this.position = newPos;
       }

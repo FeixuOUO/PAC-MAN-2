@@ -89,22 +89,31 @@ export class GameEngine {
   public handleKeyDown(key: string): void {
     this.keys.add(key);
     
-    // Start game if ready
+    // Handle SPACE key for start/pause/resume
+    if (key === ' ') {
+      if (this.gameState === 'ready') {
+        this.gameState = 'playing';
+        this.callbacks.onGameStateUpdate(this.gameState);
+        if (this.backgroundMusic) {
+          this.backgroundMusic.play().catch(console.log);
+        }
+      } else if (this.gameState === 'playing') {
+        this.gameState = 'paused';
+        this.callbacks.onGameStateUpdate(this.gameState);
+      } else if (this.gameState === 'paused') {
+        this.gameState = 'playing';
+        this.callbacks.onGameStateUpdate(this.gameState);
+      }
+      return; // Exit early to prevent other key handling
+    }
+    
+    // Start game if ready with movement keys
     if (this.gameState === 'ready' && (key === 'w' || key === 'a' || key === 's' || key === 'd')) {
       this.gameState = 'playing';
       this.callbacks.onGameStateUpdate(this.gameState);
       if (this.backgroundMusic) {
         this.backgroundMusic.play().catch(console.log);
       }
-    }
-    
-    // Pause/resume
-    if (key === ' ' && this.gameState === 'playing') {
-      this.gameState = 'paused';
-      this.callbacks.onGameStateUpdate(this.gameState);
-    } else if (key === ' ' && this.gameState === 'paused') {
-      this.gameState = 'playing';
-      this.callbacks.onGameStateUpdate(this.gameState);
     }
   }
 
@@ -237,13 +246,9 @@ export class GameEngine {
     this.gameState = 'levelComplete';
     this.callbacks.onGameStateUpdate(this.gameState);
     
-    // Advance to next level after delay
+    // Game won - no more levels
     setTimeout(() => {
-      this.level++;
-      this.callbacks.onLevelUpdate(this.level);
-      this.map = new GameMap(); // Generate new map
-      this.resetPositions();
-      this.gameState = 'playing';
+      this.gameState = 'gameOver'; // Treat as victory
       this.callbacks.onGameStateUpdate(this.gameState);
     }, 2000);
   }

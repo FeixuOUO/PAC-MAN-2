@@ -14,51 +14,70 @@ export class GameMap {
     // 0 = empty, 1 = wall, 2 = pellet, 3 = power pellet, 4 = ghost house, 5 = tunnel
     const map: number[][] = [];
     
-    // Create maze pattern
+    // Initialize all cells as pellets first
     for (let y = 0; y < MAP_HEIGHT; y++) {
       map[y] = [];
       for (let x = 0; x < MAP_WIDTH; x++) {
-        // Tunnels on all four sides
-        if (x === 0 || x === MAP_WIDTH - 1) {
-          // Left and right side tunnels (skip corners for walls)
-          if (y > 0 && y < MAP_HEIGHT - 1) {
-            map[y][x] = 5; // tunnel
-          } else {
-            map[y][x] = 1; // wall in corners
-          }
-        } else if (y === 0 || y === MAP_HEIGHT - 1) {
-          // Top and bottom tunnels
-          map[y][x] = 5; // tunnel
-        }
-        // Ghost house area (center-bottom)
-        else if (x >= 16 && x <= 23 && y >= 12 && y <= 16) {
-          if (y === 12 && (x === 19 || x === 20)) {
-            map[y][x] = 0; // door to ghost house
-          } else if (y >= 13 && y <= 15 && x >= 17 && x <= 22) {
-            map[y][x] = 4; // ghost house
-          } else {
-            map[y][x] = 1; // wall around ghost house
-          }
-        }
-        // Create maze walls
-        else if (this.shouldPlaceWall(x, y)) {
+        map[y][x] = 2; // pellet by default
+      }
+    }
+
+    // Create tunnels on all edges
+    for (let y = 0; y < MAP_HEIGHT; y++) {
+      map[y][0] = 5; // left tunnel
+      map[y][MAP_WIDTH - 1] = 5; // right tunnel
+    }
+    for (let x = 0; x < MAP_WIDTH; x++) {
+      map[0][x] = 5; // top tunnel
+      map[MAP_HEIGHT - 1][x] = 5; // bottom tunnel
+    }
+
+    // Create simple wall structure to make it interesting but not block paths
+    for (let y = 2; y < MAP_HEIGHT - 2; y++) {
+      for (let x = 2; x < MAP_WIDTH - 2; x++) {
+        // Create some regular wall patterns with guaranteed paths
+        if ((x % 6 === 0 && y % 4 !== 0) || (y % 6 === 0 && x % 4 !== 0)) {
           map[y][x] = 1; // wall
-        }
-        // Power pellets in corners
-        else if ((x === 3 && y === 3) || (x === MAP_WIDTH - 4 && y === 3) ||
-                 (x === 3 && y === MAP_HEIGHT - 4) || (x === MAP_WIDTH - 4 && y === MAP_HEIGHT - 4)) {
-          map[y][x] = 3; // power pellet
-        }
-        // Regular pellets
-        else {
-          map[y][x] = 2; // pellet
         }
       }
     }
 
-    // Clear Pac-Man starting position
-    map[MAP_HEIGHT - 6][MAP_WIDTH / 2] = 0;
-    map[MAP_HEIGHT - 7][MAP_WIDTH / 2] = 0;
+    // Ghost house area (center-bottom)
+    const centerX = Math.floor(MAP_WIDTH / 2);
+    const centerY = Math.floor(MAP_HEIGHT * 0.6);
+    for (let y = centerY; y < centerY + 5; y++) {
+      for (let x = centerX - 3; x <= centerX + 3; x++) {
+        if (y === centerY && (x === centerX - 1 || x === centerX || x === centerX + 1)) {
+          map[y][x] = 0; // door to ghost house
+        } else if (y > centerY && y < centerY + 4 && x > centerX - 3 && x < centerX + 3) {
+          map[y][x] = 4; // ghost house interior
+        } else if (y >= centerY && y <= centerY + 4 && x >= centerX - 3 && x <= centerX + 3) {
+          map[y][x] = 1; // ghost house walls
+        }
+      }
+    }
+
+    // Place power pellets in corners with enough space
+    map[2][2] = 3; // top-left
+    map[2][MAP_WIDTH - 3] = 3; // top-right
+    map[MAP_HEIGHT - 3][2] = 3; // bottom-left
+    map[MAP_HEIGHT - 3][MAP_WIDTH - 3] = 3; // bottom-right
+
+    // Clear Pac-Man starting position (below ghost house)
+    map[centerY + 6][centerX] = 0;
+    map[centerY + 7][centerX] = 0;
+
+    // Ensure paths around power pellets
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx === 0 || dy === 0) { // cross pattern around power pellets
+          if (2 + dy >= 1 && 2 + dx >= 1) map[2 + dy][2 + dx] = 0;
+          if (2 + dy >= 1 && MAP_WIDTH - 3 + dx < MAP_WIDTH - 1) map[2 + dy][MAP_WIDTH - 3 + dx] = 0;
+          if (MAP_HEIGHT - 3 + dy < MAP_HEIGHT - 1 && 2 + dx >= 1) map[MAP_HEIGHT - 3 + dy][2 + dx] = 0;
+          if (MAP_HEIGHT - 3 + dy < MAP_HEIGHT - 1 && MAP_WIDTH - 3 + dx < MAP_WIDTH - 1) map[MAP_HEIGHT - 3 + dy][MAP_WIDTH - 3 + dx] = 0;
+        }
+      }
+    }
 
     return map;
   }
@@ -138,7 +157,7 @@ export class GameMap {
   }
 
   public getAllPelletsEaten(): boolean {
-    return this.pelletCount === 0 && this.powerPelletCount === 0;
+    return this.pelletCount === 0; // Only need regular pellets, power pellets optional
   }
 
   public render(ctx: CanvasRenderingContext2D): void {
